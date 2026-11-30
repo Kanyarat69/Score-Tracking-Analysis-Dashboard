@@ -1625,6 +1625,7 @@ function renderPage2DetailTbody(tbodyId, rows, isUnrecorded) {
     <tr>
       <td><span class="${codePillClass}">${escapeHtml(r.courseCode)}</span></td>
       <td><strong>${escapeHtml(r.courseName)}</strong></td>
+      <td style="text-align: center;"><span class="section-pill-cell">${escapeHtml(r.section)}</span></td>
       <td>${escapeHtml(r.faculty)}</td>
       <td>${escapeHtml(r.major)}</td>
       <td>
@@ -1632,7 +1633,6 @@ function renderPage2DetailTbody(tbodyId, rows, isUnrecorded) {
           ${escapeHtml(r.lecturer)}
         </a>
       </td>
-      <td style="text-align: center;"><span class="section-pill-cell">${escapeHtml(r.section)}</span></td>
     </tr>
   `
     )
@@ -1899,9 +1899,9 @@ function renderPage3DetailTbody(tbodyId, rows, isUnrecorded) {
     <tr>
       <td><span class="${codePillClass}">${escapeHtml(r.courseCode)}</span></td>
       <td><strong>${escapeHtml(r.courseName)}</strong></td>
+      <td style="text-align: center;"><span class="section-pill-cell">${escapeHtml(r.section)}</span></td>
       <td>${escapeHtml(r.faculty)}</td>
       <td>${escapeHtml(r.major)}</td>
-      <td style="text-align: center;"><span class="section-pill-cell">${escapeHtml(r.section)}</span></td>
     </tr>
   `
     )
