@@ -1626,13 +1626,13 @@ function renderPage2DetailTbody(tbodyId, rows, isUnrecorded) {
       <td><span class="${codePillClass}">${escapeHtml(r.courseCode)}</span></td>
       <td><strong>${escapeHtml(r.courseName)}</strong></td>
       <td style="text-align: center;"><span class="section-pill-cell">${escapeHtml(r.section)}</span></td>
-      <td>${escapeHtml(r.faculty)}</td>
-      <td>${escapeHtml(r.major)}</td>
       <td>
         <a class="link-drill" onclick="drillToInstructorDetail('${escapeHtml(r.lecturer).replace(/'/g, "\\'")}')">
           ${escapeHtml(r.lecturer)}
         </a>
       </td>
+      <td>${escapeHtml(r.faculty)}</td>
+      <td>${escapeHtml(r.major)}</td>
     </tr>
   `
     )
