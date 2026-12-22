@@ -115,8 +115,8 @@
       <!-- Scope & Academic Term Filter Bar -->
       <div class="scope-filter-card">
         <div class="scope-info-group">
-          <span class="term-badge" id="activeTermBadge">สรุปจำนวนกลุ่มเรียนที่บันทึกคะแนน ระดับปริญญาตรี ภาค 1/2569 รอบที่ 2</span>
-          <span class="round-chip" id="activeRoundChip">การบันทึกคะแนนเก็บ รอบที่ 2 (ครั้งที่ 6-10)</span>
+          <span class="term-badge" id="activeTermBadge">สรุปจำนวนกลุ่มเรียนที่บันทึกคะแนน ระดับปริญญาตรี ภาค 1/2569 รอบที่ 3</span>
+          <span class="round-chip" id="activeRoundChip">การบันทึกคะแนนเก็บ รอบที่ 3 (ครั้งที่ 11-15)</span>
           <span class="governance-note" id="excludedGovernanceText">
             คัดแยกกลุ่มเรียนที่ได้รับยกเว้น (0 กลุ่ม) และยังไม่ถึงกำหนดส่ง (0 กลุ่ม) ออกจากฐานคำนวณแล้ว
           </span>
@@ -140,7 +140,8 @@
           </div>
           <div class="inline-filter">
             <label for="ovRoundSelect">รอบการบันทึก</label>
-            <select id="ovRoundSelect" class="form-select-sm" onchange="syncTermBannerFromSelectors()">
+            <select id="ovRoundSelect" class="form-select-sm" onchange="switchActiveRound(this.value)">
+              <option value="3" selected>รอบที่ 3 (ครั้งที่ 11-15)</option>
               <option value="2">รอบที่ 2 (ครั้งที่ 6-10)</option>
               <option value="1">รอบที่ 1 (ครั้งที่ 1-5)</option>
             </select>
@@ -1099,7 +1100,7 @@
     <footer class="dashboard-footer-note">
       <div class="footer-note-left">
         <p>
-          <strong>แหล่งข้อมูล:</strong> ไฟล์ “รายงานการบันทึกคะแนนเก็บ” <span id="footerTermRoundText">ภาค 1-2569 รอบที่ 2 (ครั้งที่ 6-10)</span>
+          <strong>แหล่งข้อมูล:</strong> ไฟล์ “รายงานการบันทึกคะแนนเก็บ” <span id="footerTermRoundText">ภาค 1-2569 รอบที่ 3 (ครั้งที่ 11-15)</span>
           <span id="footerDateText"></span>
         </p>
         <p>
