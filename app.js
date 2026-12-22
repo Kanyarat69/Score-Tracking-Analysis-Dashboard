@@ -1,7 +1,13 @@
 let appState = {
   hasLoadedData: false,
-  reportTitleMain: 'สรุปจำนวนกลุ่มเรียนที่บันทึกคะแนน ระดับปริญญาตรี ภาค 1/2569 รอบที่ 2',
-  reportRoundLabel: 'การบันทึกคะแนนเก็บ รอบที่ 2 (ครั้งที่ 6-10)',
+  activeRound: '3',
+  roundsData: {
+    '1': null,
+    '2': null,
+    '3': null
+  },
+  reportTitleMain: 'สรุปจำนวนกลุ่มเรียนที่บันทึกคะแนน ระดับปริญญาตรี ภาค 1/2569 รอบที่ 3',
+  reportRoundLabel: 'การบันทึกคะแนนเก็บ รอบที่ 3 (ครั้งที่ 11-15)',
   reportDateLabel: 'รอการนำเข้าข้อมูล',
   excludedCount: 0,
   notDueCount: 0,
@@ -64,6 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (fileInput) fileInput.addEventListener('change', handleExcelFileSelected);
 
   setupDragAndDrop();
+  syncTermBannerFromSelectors();
   renderAllViews();
 });
 
@@ -210,16 +217,85 @@ function showToast(message, isError = false) {
   }, 4500);
 }
 
+function getRoundLabel(roundKey) {
+  const r = String(roundKey || '3');
+  if (r === '1') return 'การบันทึกคะแนนเก็บ รอบที่ 1 (ครั้งที่ 1-5)';
+  if (r === '3') return 'การบันทึกคะแนนเก็บ รอบที่ 3 (ครั้งที่ 11-15)';
+  return 'การบันทึกคะแนนเก็บ รอบที่ 2 (ครั้งที่ 6-10)';
+}
+
+function getFooterRoundLabel(roundKey) {
+  const r = String(roundKey || '3');
+  if (r === '1') return 'รอบที่ 1 (ครั้งที่ 1-5)';
+  if (r === '3') return 'รอบที่ 3 (ครั้งที่ 11-15)';
+  return 'รอบที่ 2 (ครั้งที่ 6-10)';
+}
+
 function syncTermBannerFromSelectors() {
   const yr = document.getElementById('ovYearSelect')?.value || '2569';
   const sem = document.getElementById('ovSemSelect')?.value || '1';
-  const rnd = document.getElementById('ovRoundSelect')?.value || '2';
-  const roundText = rnd === '1' ? 'การบันทึกคะแนนเก็บ รอบที่ 1 (ครั้งที่ 1-5)' : 'การบันทึกคะแนนเก็บ รอบที่ 2 (ครั้งที่ 6-10)';
-  setText('activeTermBadge', `สรุปจำนวนกลุ่มเรียนที่บันทึกคะแนน ระดับปริญญาตรี ภาค ${sem}/${yr} รอบที่ ${rnd}`);
-  setText('activeRoundChip', roundText);
+  const rnd = document.getElementById('ovRoundSelect')?.value || appState.activeRound || '3';
+  appState.activeRound = rnd;
 
-  const footerRoundLabel = rnd === '1' ? 'รอบที่ 1 (ครั้งที่ 1-5)' : 'รอบที่ 2 (ครั้งที่ 6-10)';
-  setText('footerTermRoundText', `ภาค ${sem}-${yr} ${footerRoundLabel}`);
+  setText('activeTermBadge', `สรุปจำนวนกลุ่มเรียนที่บันทึกคะแนน ระดับปริญญาตรี ภาค ${sem}/${yr} รอบที่ ${rnd}`);
+  setText('activeRoundChip', getRoundLabel(rnd));
+  setText('footerTermRoundText', `ภาค ${sem}-${yr} ${getFooterRoundLabel(rnd)}`);
+}
+
+function switchActiveRound(roundKey) {
+  const rnd = String(roundKey || '3');
+  appState.activeRound = rnd;
+
+  const roundSelect = document.getElementById('ovRoundSelect');
+  if (roundSelect && roundSelect.value !== rnd) roundSelect.value = rnd;
+
+  const snap = appState.roundsData?.[rnd];
+  if (snap) {
+    appState.hasLoadedData = true;
+    appState.inPlanSummary = snap.inPlanSummary;
+    appState.outOfPlanSummary = snap.outOfPlanSummary;
+    appState.detailRecords = snap.detailRecords;
+    appState.excludedCount = snap.excludedCount;
+    appState.notDueCount = snap.notDueCount;
+    appState.reportTitleMain = snap.reportTitleMain;
+    appState.reportRoundLabel = snap.reportRoundLabel;
+    appState.reportDateLabel = snap.reportDateLabel;
+
+    const statusPillText = document.getElementById('processingStatusText');
+    if (statusPillText) statusPillText.textContent = `นำเข้าสำเร็จ: ${snap.fileName} (รอบที่ ${rnd})`;
+    const guidanceBanner = document.getElementById('guidanceBanner');
+    if (guidanceBanner) guidanceBanner.style.display = 'none';
+
+    populateFilterDropdowns();
+    renderAllViews();
+    showToast(`สลับไปยังข้อมูลรอบที่ ${rnd} แล้ว`);
+  } else {
+    appState.hasLoadedData = false;
+    appState.inPlanSummary = {
+      subjectCount: 0, totalGroups: 0, recordedGroups: 0, recordedPct: 0, unrecordedGroups: 0, unrecordedPct: 0, faculties: []
+    };
+    appState.outOfPlanSummary = {
+      subjectCount: 0, totalGroups: 0, recordedGroups: 0, recordedPct: 0, unrecordedGroups: 0, unrecordedPct: 0, faculties: []
+    };
+    appState.detailRecords = [];
+    appState.excludedCount = 0;
+    appState.notDueCount = 0;
+
+    const yr = document.getElementById('ovYearSelect')?.value || '2569';
+    const sem = document.getElementById('ovSemSelect')?.value || '1';
+    appState.reportTitleMain = `สรุปจำนวนกลุ่มเรียนที่บันทึกคะแนน ระดับปริญญาตรี ภาค ${sem}/${yr} รอบที่ ${rnd}`;
+    appState.reportRoundLabel = getRoundLabel(rnd);
+    appState.reportDateLabel = 'รอการนำเข้าข้อมูล';
+
+    const statusPillText = document.getElementById('processingStatusText');
+    if (statusPillText) statusPillText.textContent = `รอบที่ ${rnd}: รอการนำเข้าข้อมูลจริง (Excel)`;
+    const guidanceBanner = document.getElementById('guidanceBanner');
+    if (guidanceBanner) guidanceBanner.style.display = 'flex';
+
+    populateFilterDropdowns();
+    renderAllViews();
+  }
+  syncTermBannerFromSelectors();
 }
 
 // ==================== EXCEL IMPORT MODAL, PREVIEW & VALIDATION ====================
@@ -290,17 +366,22 @@ function stageExcelFile(file) {
 
       // Run dry-run validation using source-truth parsing logic
       const validation = validateWorkbookBeforeImport(workbook);
+      const detectedRound = detectRoundFromWorkbook(workbook, file.name);
 
       appState.stagedImport = {
         fileName: file.name,
         fileSizeKB: (file.size / 1024).toFixed(1),
         workbook,
-        validation
+        validation,
+        detectedRound
       };
 
       document.getElementById('excelStagingArea').style.display = 'block';
       setText('stagedFileName', file.name);
-      setText('stagedFileSize', `ขนาดไฟล์: ${appState.stagedImport.fileSizeKB} KB • พบทั้งหมด ${workbook.SheetNames.length} ชีต • สถานะ: พร้อมตรวจสอบ`);
+      setText(
+        'stagedFileSize',
+        `ขนาดไฟล์: ${appState.stagedImport.fileSizeKB} KB • พบทั้งหมด ${workbook.SheetNames.length} ชีต • ตรวจพบรอบที่ ${detectedRound}`
+      );
 
       setText('valValidRowsCount', `${validation.validCount.toLocaleString()} รายการ`);
       setText('valSheetSummaryText', validation.sheetSummary);
@@ -350,7 +431,7 @@ function validateWorkbookBeforeImport(workbook) {
   const sheetSumOut = findSheet(workbook, ['สรุปการบันทึก(นอกแผน)', 'สรุปการบันทึก (นอกแผน)', 'สรุปนอกแผน']);
 
   if (!sheetSumIn && !sheetSumOut) {
-    issues.push('ไม่พบชีตสรุปผลมาตรฐาน ("สรุปการบันทึก (ตามแผน)" หรือ "สรุปการบันทึก(นอกแผน)")');
+    issues.push('ไม่พบชีตสรุปผลมาตรฐาน ("สรุปการบันทึก (ตามแผน)" หรือ "สรุปการบันทึก (นอกแผน)")');
   }
 
   let validCount = 0;
@@ -459,7 +540,7 @@ function confirmExcelImport() {
   });
 
   appState.importHistory.unshift({
-    fileName,
+    fileName: `${fileName} (รอบที่ ${appState.activeRound})`,
     importedAt: nowStr,
     recordCount: appState.detailRecords.length,
     status: 'นำเข้าสำเร็จ'
@@ -491,7 +572,7 @@ function renderImportHistoryTable() {
     .join('');
 }
 
-// ==================== CORE EXCEL PARSING LOGIC (100% PRESERVED) ====================
+// ==================== CORE EXCEL PARSING LOGIC ====================
 function normalizeText(name) {
   return String(name || '').replace(/\s+/g, '').toLowerCase().trim();
 }
@@ -508,6 +589,19 @@ function findSheet(workbook, candidates) {
     if (found) return workbook.Sheets[found];
   }
   return null;
+}
+
+function detectRoundFromWorkbook(workbook, fileName) {
+  const texts = [fileName || ''];
+  ['สรุปการบันทึก (ตามแผน)', 'สรุปการบันทึก (นอกแผน)', 'สรุปการบันทึก(นอกแผน)'].forEach(sName => {
+    const ws = findSheet(workbook, [sName]);
+    if (!ws) return;
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+    if (rows[0]?.[0]) texts.push(String(rows[0][0]));
+  });
+  const combined = texts.join(' ');
+  const match = combined.match(/รอบที่\s*([123])/);
+  return match ? match[1] : (document.getElementById('ovRoundSelect')?.value || '3');
 }
 
 function parsePctValue(rawVal, numerator, denominator) {
@@ -538,7 +632,13 @@ function parseSummarySheet(sheet) {
   const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
   if (rows[0] && rows[0][0]) result.titleMain = String(rows[0][0]).replace(/ตามแผน|นอกแผน/g, '').trim();
   if (rows[1] && rows[1][0]) result.dateLabel = String(rows[1][0]).trim();
-  if (rows[2] && rows[2][2]) result.roundLabel = String(rows[2][2]).trim();
+
+  const roundMatch = result.titleMain.match(/รอบที่\s*([123])/);
+  if (roundMatch) {
+    result.roundLabel = getRoundLabel(roundMatch[1]);
+  } else if (rows[2] && rows[2][2]) {
+    result.roundLabel = String(rows[2][2]).trim();
+  }
 
   let hasExplicitTotalRow = false;
   for (let i = 4; i < rows.length; i++) {
@@ -694,10 +794,24 @@ function parseDetailSheet(sheet, courseType, forceStatus = null, conflictLog = n
 function parseGovernanceSheetCount(sheet) {
   if (!sheet) return 0;
   const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+  let headerIdx = -1;
+  for (let i = 0; i < Math.min(rows.length, 15); i++) {
+    const cells = rows[i].map(c => normalizeText(c));
+    if (cells.some(c => c.includes('รหัสวิชา')) && cells.some(c => c.includes('ชื่อวิชา'))) {
+      headerIdx = i;
+      break;
+    }
+  }
+  const startRow = headerIdx >= 0 ? headerIdx + 1 : 3;
+  const codeCol = headerIdx >= 0 ? rows[headerIdx].findIndex(c => normalizeText(c).includes('รหัสวิชา')) : 2;
   let count = 0;
-  for (let i = 3; i < rows.length; i++) {
+  for (let i = startRow; i < rows.length; i++) {
     const r = rows[i];
-    if (r && r.some(cell => /^[A-Z]{2,5}\s*\d{3,5}/i.test(String(cell || '').trim()))) count++;
+    if (!r) continue;
+    const val = codeCol >= 0 ? String(r[codeCol] ?? '').trim() : '';
+    if (val && !val.includes('รวม') && !val.includes('รหัสวิชา') && /^[A-Zก-ฮ]{2,5}\s*\d{2,5}/i.test(val)) {
+      count++;
+    }
   }
   return count;
 }
@@ -705,7 +819,12 @@ function parseGovernanceSheetCount(sheet) {
 function parseWorkbookData(workbook, fileName) {
   const sheetSumIn = findSheet(workbook, ['สรุปการบันทึก (ตามแผน)', 'สรุปการบันทึก(ตามแผน)', 'สรุปตามแผน']);
   const sheetSumOut = findSheet(workbook, ['สรุปการบันทึก(นอกแผน)', 'สรุปการบันทึก (นอกแผน)', 'สรุปนอกแผน']);
-  const sheetExcluded = findSheet(workbook, ['กลุ่มที่ได้รับยกเว้น', 'รายวิชาได้รับยกเว้น', 'ยกเว้น']);
+  const sheetExcluded = findSheet(workbook, [
+    'รายวิชาที่ได้รับยกเว้น',
+    'กลุ่มที่ได้รับยกเว้น',
+    'รายวิชาได้รับยกเว้น',
+    'ยกเว้น'
+  ]);
   const sheetNotDue = findSheet(workbook, ['ยังไม่ถึงกำหนดส่ง', 'ยังไม่ถึงกำหนด']);
 
   const inSummary = parseSummarySheet(sheetSumIn);
@@ -749,7 +868,7 @@ function parseWorkbookData(workbook, fileName) {
     }
   });
 
-  // ตรวจสอบความขัดแย้งของสถานะในระดับรหัสวิชา + กลุ่มเรียน + ผู้สอน (หากพบข้อมูลขัดแย้งกัน ให้รายงานและหยุดกำหนดสถานะเอง)
+  // ตรวจสอบความขัดแย้งของสถานะในระดับรหัสวิชา + กลุ่มเรียน + ผู้สอน
   const recordStatusMap = new Map();
   const conflictedKeys = new Set();
 
@@ -770,19 +889,42 @@ function parseWorkbookData(workbook, fileName) {
     return !conflictedKeys.has(key);
   });
 
+  const roundKey = detectRoundFromWorkbook(workbook, fileName);
+  const excludedCount = parseGovernanceSheetCount(sheetExcluded);
+  const notDueCount = parseGovernanceSheetCount(sheetNotDue);
+  const reportTitleMain = inSummary.titleMain || `สรุปจำนวนกลุ่มเรียนที่บันทึกคะแนน ระดับปริญญาตรี ภาค 1/2569 รอบที่ ${roundKey}`;
+  const reportRoundLabel = getRoundLabel(roundKey);
+  const reportDateLabel = inSummary.dateLabel || 'ข้อมูลล่าสุด';
+
+  appState.activeRound = roundKey;
   appState.hasLoadedData = true;
   appState.inPlanSummary = inSummary;
   appState.outOfPlanSummary = outSummary;
   appState.detailRecords = detailRecords;
-  appState.excludedCount = parseGovernanceSheetCount(sheetExcluded);
-  appState.notDueCount = parseGovernanceSheetCount(sheetNotDue);
+  appState.excludedCount = excludedCount;
+  appState.notDueCount = notDueCount;
+  appState.reportTitleMain = reportTitleMain;
+  appState.reportRoundLabel = reportRoundLabel;
+  appState.reportDateLabel = reportDateLabel;
 
-  if (inSummary.titleMain) appState.reportTitleMain = inSummary.titleMain;
-  if (inSummary.roundLabel) appState.reportRoundLabel = inSummary.roundLabel;
-  if (inSummary.dateLabel) appState.reportDateLabel = inSummary.dateLabel;
+  appState.roundsData[roundKey] = {
+    fileName,
+    inPlanSummary: inSummary,
+    outOfPlanSummary: outSummary,
+    detailRecords,
+    excludedCount,
+    notDueCount,
+    reportTitleMain,
+    reportRoundLabel,
+    reportDateLabel
+  };
+
+  const roundSelect = document.getElementById('ovRoundSelect');
+  if (roundSelect) roundSelect.value = roundKey;
+  syncTermBannerFromSelectors();
 
   const statusPillText = document.getElementById('processingStatusText');
-  if (statusPillText) statusPillText.textContent = `นำเข้าสำเร็จ: ${fileName}`;
+  if (statusPillText) statusPillText.textContent = `นำเข้าสำเร็จ: ${fileName} (รอบที่ ${roundKey})`;
   const statusDot = document.querySelector('#dataStatusPill .status-dot');
   if (statusDot) {
     statusDot.style.backgroundColor = '#269C79';
@@ -806,7 +948,7 @@ function parseWorkbookData(workbook, fileName) {
       true
     );
   } else {
-    showToast(`นำเข้าข้อมูลสำเร็จ (${detailRecords.length.toLocaleString()} กลุ่มเรียน)`);
+    showToast(`นำเข้าข้อมูลรอบที่ ${roundKey} สำเร็จ (${detailRecords.length.toLocaleString()} กลุ่มเรียน)`);
   }
 }
 
@@ -1203,7 +1345,7 @@ function exportOverviewSummaryExcel() {
   const ws = XLSX.utils.json_to_sheet(exportRows);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, `สรุป_${typeLabel}`);
-  XLSX.writeFile(wb, `สรุปการบันทึกคะแนนเก็บ_${typeLabel}.xlsx`);
+  XLSX.writeFile(wb, `สรุปการบันทึกคะแนนเก็บ_รอบที่${appState.activeRound}_${typeLabel}.xlsx`);
   showToast(`ส่งออกตารางสรุป (${typeLabel}) เป็นไฟล์ Excel เรียบร้อยแล้ว`);
 }
 
@@ -1263,13 +1405,11 @@ function setPage2CourseType(typeKey) {
 function selectPage2CardView(viewKey) {
   appState.page2CardView = viewKey;
 
-  // อัปเดตสถานะ Active บน Card ทั้ง 4 ใบ
   ['ALL', 'RECORDED', 'UNRECORDED', 'SUCCESS'].forEach(k => {
     const cardEl = document.getElementById(`p2Card-${k}`);
     if (cardEl) cardEl.classList.toggle('active-kpi-card', k === viewKey);
   });
 
-  // ซิงค์ค่า Dropdown ข้อ 4 ให้สอดคล้องกัน
   const statusSelect = document.getElementById('p2StatusSelect');
   if (statusSelect) {
     if (viewKey === 'RECORDED') statusSelect.value = 'RECORDED';
@@ -1290,7 +1430,6 @@ function onPage2StatusDropdownChange() {
 function onPage2FacultyChange() {
   updatePage2MajorOptions();
   const selFac = document.getElementById('p2FacultySelect')?.value || 'ALL';
-  // หากเลือกเฉพาะคณะใดคณะหนึ่ง ให้เปิดดูตารางสรุปรายสาขาวิชาโดยอัตโนมัติ
   if (selFac !== 'ALL' && appState.page2CardView === 'ALL') {
     selectPage2CardView('SUCCESS');
   } else {
@@ -1343,7 +1482,6 @@ function renderPage2FacultyAnalysis() {
   const unrecAll = scoped.filter(r => r.status === 'UNRECORDED');
   const recAll = scoped.filter(r => r.status === 'RECORDED');
 
-  // ยึดตัวเลขจากแถวรวมในชีตสรุป (ตามแผน / นอกแผน) เป็นหลัก เพื่อให้ตรงกับฐานข้อมูลจริงของสำนักงานวิชาการ
   const summaryObj = appState.page2CourseType === 'IN_PLAN' ? appState.inPlanSummary : appState.outOfPlanSummary;
   let totalCount = scoped.length;
   let recordedCount = recAll.length;
@@ -1377,7 +1515,6 @@ function renderPage2FacultyAnalysis() {
   const p2Bar = document.getElementById('p2ProgressBar');
   if (p2Bar) p2Bar.style.width = `${Math.min(100, Math.max(0, recPct))}%`;
 
-  // เตรียมข้อมูลตารางทั้งหมด
   renderOverviewFacultyTableOnly();
   renderProgramSummaryTable(scoped);
 
@@ -1403,7 +1540,6 @@ function renderPage2FacultyAnalysis() {
   setText('tbl2Count', filteredRec.length.toLocaleString());
   renderPage2DetailTbody('tbodyRecorded', filteredRec, false);
 
-  // ควบคุมการแสดงผลตารางตาม Card ที่เลือก
   const view = appState.page2CardView || 'ALL';
   const facWrapper = document.getElementById('p2FacultySummaryWrapper');
   const chartPanel = document.getElementById('p2MajorChartPanel');
@@ -1411,7 +1547,6 @@ function renderPage2FacultyAnalysis() {
   const unrecWrapper = document.getElementById('p2UnrecordedWrapper');
   const recWrapper = document.getElementById('p2RecordedWrapper');
 
-  // ซ่อนทั้งหมดก่อน แล้วเปิดเฉพาะส่วนของ Card ที่เลือก
   if (facWrapper) facWrapper.style.display = 'none';
   if (chartPanel) chartPanel.style.display = 'none';
   if (progWrapper) progWrapper.style.display = 'none';
@@ -1419,16 +1554,12 @@ function renderPage2FacultyAnalysis() {
   if (recWrapper) recWrapper.style.display = 'none';
 
   if (view === 'ALL') {
-    // Card 1: จำนวนกลุ่มเรียนทั้งหมด -> แสดงตารางสรุปรายคณะ
     if (facWrapper) facWrapper.style.display = 'block';
   } else if (view === 'RECORDED') {
-    // Card 2: บันทึกแล้ว -> แสดงเฉพาะตารางกลุ่มเรียนที่บันทึกแล้ว
     if (recWrapper) recWrapper.style.display = 'block';
   } else if (view === 'UNRECORDED') {
-    // Card 3: ยังไม่บันทึก -> แสดงเฉพาะตารางกลุ่มเรียนที่ยังไม่บันทึก
     if (unrecWrapper) unrecWrapper.style.display = 'block';
   } else if (view === 'SUCCESS') {
-    // Card 4: เปอร์เซ็นต์ความสำเร็จ -> แสดงกราฟและตารางสรุปรายสาขาวิชาเพื่อเจาะลึก
     renderPage2MajorChart(scoped, selFac);
     if (progWrapper) progWrapper.style.display = 'block';
   }
@@ -1668,7 +1799,7 @@ function exportPage2FacultyExcel() {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'รายการกลุ่มเรียน');
   const fileTag = selFac === 'ALL' ? 'ทุกคณะ' : selFac.replace(/[\\/:*?"<>|]/g, '');
-  XLSX.writeFile(wb, `รายละเอียดการบันทึก_${typeLabel}_${fileTag}.xlsx`);
+  XLSX.writeFile(wb, `รายละเอียดการบันทึก_รอบที่${appState.activeRound}_${typeLabel}_${fileTag}.xlsx`);
   showToast(`ส่งออกข้อมูล ${scoped.length.toLocaleString()} รายการเรียบร้อยแล้ว`);
 }
 
@@ -2016,7 +2147,7 @@ function exportPage3LecturerExcel() {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'รายละเอียดรายบุคคล');
   const safeName = selectedLecturer.replace(/[\\/:*?"<>|]/g, '');
-  XLSX.writeFile(wb, `รายงานการบันทึกคะแนน_${safeName}.xlsx`);
+  XLSX.writeFile(wb, `รายงานการบันทึกคะแนน_รอบที่${appState.activeRound}_${safeName}.xlsx`);
   showToast(`ส่งออกรายงานของ ${selectedLecturer} เรียบร้อยแล้ว`);
 }
 
@@ -2024,9 +2155,9 @@ function exportPage3LecturerExcel() {
 function downloadSampleExcel() {
   const wb = XLSX.utils.book_new();
   const summaryHeader = [
-    ['สรุปจำนวนกลุ่มเรียนที่บันทึกคะแนน ระดับปริญญาตรี ภาค 1/2569 รอบที่ 2 ตามแผน'],
-    ['ข้อมูล ณ วันที่ 9 พฤศจิกายน 2569'],
-    ['ลำดับ', 'คณะ', 'การบันทึกคะแนนเก็บ รอบที่ 2 (ครั้งที่ 6-10)', '', '', '', '', ''],
+    ['สรุปจำนวนกลุ่มเรียนที่บันทึกคะแนน ระดับปริญญาตรี ภาค 1/2569 รอบที่ 3 ตามแผน'],
+    ['ข้อมูล ณ วันที่ 14 ธันวาคม 2569'],
+    ['ลำดับ', 'คณะ', 'การบันทึกคะแนนเก็บ รอบที่ 3 (ครั้งที่ 11-15)', '', '', '', '', ''],
     [
       '',
       '',
@@ -2062,7 +2193,7 @@ function downloadSampleExcel() {
   ];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(detailHeader), 'ไม่บันทึก(ตามแผน)');
 
-  XLSX.writeFile(wb, 'Template_รายงานการบันทึกคะแนนเก็บ.xlsx');
+  XLSX.writeFile(wb, 'Template_รายงานการบันทึกคะแนนเก็บ_รอบที่3.xlsx');
   showToast('ดาวน์โหลดไฟล์เทมเพลต Excel เรียบร้อยแล้ว');
 }
 
